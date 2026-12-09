@@ -250,6 +250,46 @@ describe('fetchVersions', () => {
     // should not have "Can't perform a React state update on an unmounted component" warning
   });
 
+  test('clears loading state when the uri is reset while versions are being fetched', async () => {
+    const fetchVersions = () => new Promise<never>(() => {});
+    const { container, rerender } = render(
+      <S3ResourceSelector
+        {...defaultProps}
+        resource={{ uri: 's3://my-bucket/folder/doc.txt' }}
+        fetchVersions={fetchVersions}
+      />
+    );
+    const wrapper = createWrapper(container).findS3ResourceSelector()!.findInContext();
+    expect(wrapper.findBrowseButton().getElement()).toBeDisabled();
+    expect(findLoadingIndicator(wrapper)).toBeTruthy();
+
+    rerender(<S3ResourceSelector {...defaultProps} resource={{ uri: '' }} fetchVersions={fetchVersions} />);
+    await waitForFetch();
+
+    expect(wrapper.findBrowseButton().getElement()).toBeEnabled();
+    expect(findLoadingIndicator(wrapper)).toBeFalsy();
+  });
+
+  test('fetches versions again when the uri is edited and restored while versions are being fetched', () => {
+    const fetchVersions = jest.fn(() => new Promise<never>(() => {}));
+    const uri = 's3://my-bucket/folder/doc.txt';
+    const { container, rerender } = render(
+      <S3ResourceSelector {...defaultProps} resource={{ uri }} fetchVersions={fetchVersions} />
+    );
+    const wrapper = createWrapper(container).findS3ResourceSelector()!.findInContext();
+    expect(fetchVersions).toHaveBeenCalledTimes(1);
+
+    act(() => wrapper.findUriInput().findNativeInput().focus());
+    rerender(<S3ResourceSelector {...defaultProps} resource={{ uri: uri + 'x' }} fetchVersions={fetchVersions} />);
+    expect(wrapper.findBrowseButton().getElement()).toBeEnabled();
+    expect(findLoadingIndicator(wrapper)).toBeFalsy();
+
+    rerender(<S3ResourceSelector {...defaultProps} resource={{ uri }} fetchVersions={fetchVersions} />);
+    act(() => wrapper.findUriInput().findNativeInput().blur());
+    expect(fetchVersions).toHaveBeenCalledTimes(2);
+    expect(findLoadingIndicator(wrapper)).toBeTruthy();
+  });
+
   test('does not abort the fetch when input gets focus', async () => {
     const wrapper = renderComponent(
       <S3ResourceSelector {...defaultProps} resource={{ uri: 's3://my-bucket/folder/doc.txt' }} />
