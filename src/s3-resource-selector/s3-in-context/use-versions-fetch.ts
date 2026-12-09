@@ -42,7 +42,15 @@ export function useVersionsFetch(fetchVersions: S3ResourceSelectorProps['fetchVe
         }
       }
     );
-    return result;
+    return {
+      ...result,
+      cancel: () => {
+        result.cancel();
+        // The cancelled fetch will not clear the loading state, and its URI should be fetched again when requested.
+        setLoading(false);
+        setLastFetched('');
+      },
+    };
   };
 
   return {
